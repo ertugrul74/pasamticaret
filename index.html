@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teknik Servis Takip</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+    --primary: #1f5fbf; --primary-dark: #174a96; --danger: #c0392b;
+    --s-alindi: #6b7280; --s-inceleniyor: #b7791f; --s-parca: #9b4dca; --s-onay: #d9480f;
+    --s-hazir: #2f855a; --s-teslim: #1f5fbf; --s-iade: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+  header { background: #16213a; color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header nav button { background: transparent; color: #cfd7e6; border: 1px solid transparent; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  header nav button.active, header nav button:hover { background: rgba(255,255,255,.12); color: #fff; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; }
+  .stat .n { font-size: 26px; font-weight: 700; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .toolbar input, .toolbar select { padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; }
+  .toolbar input { flex: 1; min-width: 220px; }
+  button.btn { background: var(--primary); color: #fff; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  button.btn:hover { background: var(--primary-dark); }
+  button.btn.secondary { background: #e8ecf2; color: var(--text); }
+  button.btn.secondary:hover { background: #dbe1ea; }
+  button.btn.danger { background: var(--danger); }
+  button.btn.green { background: #25a244; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .03em; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f7f9fc; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+  form h3 { margin: 22px 0 10px; font-size: 15px; color: var(--primary); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  form h3:first-child { margin-top: 0; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input[type=text], input[type=tel], input[type=number], input[type=date], select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; }
+  textarea { min-height: 70px; resize: vertical; }
+  .full { grid-column: 1 / -1; }
+  .toolbar input[type=text], .toolbar select { width: auto; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  .checks label { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; margin: 0; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .actions .spacer { flex: 1; }
+  .history { list-style: none; padding: 0; margin: 0; }
+  .history li { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .money-sum { font-size: 14px; margin-top: 8px; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #16213a; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; z-index: 50; }
+  @media (max-width: 700px) {
+    .hide-sm { display: none; }
+    main { padding: 12px; }
+  }
+
+  /* --- Yazdırma: servis fişi --- */
+  #print-area { display: none; }
+  @media print {
+    body { background: #fff; }
+    header, main, .toast { display: none !important; }
+    #print-area { display: block; font-size: 12px; color: #000; }
+    .slip { border: 1px solid #000; padding: 12px 14px; margin-bottom: 10px; page-break-inside: avoid; }
+    .slip .top { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+    .slip .shop { font-size: 16px; font-weight: 700; }
+    .slip .no { font-size: 15px; font-weight: 700; text-align: right; }
+    .slip table td { border: 0; padding: 2px 4px; }
+    .slip table td:first-child { width: 120px; font-weight: 600; }
+    .slip .terms { font-size: 10px; margin-top: 8px; white-space: pre-wrap; }
+    .slip .sign { display: flex; justify-content: space-between; margin-top: 22px; }
+    .slip .sign div { width: 45%; border-top: 1px solid #000; text-align: center; padding-top: 3px; }
+    .slip .copy { font-size: 10px; text-transform: uppercase; }
+    .cut { border-top: 1px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="shopTitle">Teknik Servis Takip</h1>
+  <nav>
+    <button data-view="list" class="active">Kayıtlar</button>
+    <button data-view="form">+ Yeni Kayıt</button>
+    <button data-view="settings">Ayarlar</button>
+  </nav>
+</header>
+
+<main>
+  <!-- LİSTE -->
+  <section id="view-list">
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="toolbar">
+        <input type="text" id="search" placeholder="Ara: fiş no, müşteri, telefon, marka, model, IMEI...">
+        <select id="statusFilter"></select>
+        <button class="btn" onclick="openForm()">+ Yeni Kayıt</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>
+            <th>Fiş No</th><th>Tarih</th><th>Müşteri</th><th>Cihaz</th><th class="hide-sm">Arıza</th><th>Ücret</th><th>Durum</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- FORM -->
+  <section id="view-form" class="hidden">
+    <div class="card">
+      <form id="recForm" autocomplete="off">
+        <h3 id="formTitle">Yeni Servis Kaydı</h3>
+        <div class="grid">
+          <div><label>Fiş No</label><input type="text" name="no" readonly></div>
+          <div><label>Geliş Tarihi</label><input type="date" name="date" required></div>
+          <div><label>Durum</label><select name="status"></select></div>
+          <div><label>Tahmini Teslim</label><input type="date" name="due"></div>
+        </div>
+
+        <h3>Müşteri</h3>
+        <div class="grid">
+          <div><label>Ad Soyad *</label><input type="text" name="customer" required></div>
+          <div><label>Telefon *</label><input type="tel" name="phone" required placeholder="05xx xxx xx xx"></div>
+          <div class="full"><label>Not / Adres</label><input type="text" name="customerNote"></div>
+        </div>
+
+        <h3>Cihaz</h3>
+        <div class="grid">
+          <div><label>Marka *</label><input type="text" name="brand" list="brandList" required></div>
+          <div><label>Model *</label><input type="text" name="model" required></div>
+          <div><label>IMEI / Seri No</label><input type="text" name="imei"></div>
+          <div><label>Renk</label><input type="text" name="color"></div>
+          <div><label>Ekran Şifresi / Desen</label><input type="text" name="passcode"></div>
+          <div class="full">
+            <label>Teslim Alınan Aksesuarlar</label>
+            <div class="checks" id="accChecks"></div>
+          </div>
+          <div class="full"><label>Cihazın Fiziksel Durumu (çizik, kırık vb.)</label><input type="text" name="condition"></div>
+        </div>
+
+        <h3>Arıza ve İşlem</h3>
+        <div class="grid">
+          <div class="full"><label>Müşterinin Bildirdiği Arıza *</label><textarea name="fault" required></textarea></div>
+          <div class="full"><label>Yapılan İşlem / Teknisyen Notu</label><textarea name="work"></textarea></div>
+          <div><label>Teknisyen</label><input type="text" name="tech"></div>
+        </div>
+
+        <h3>Ücret</h3>
+        <div class="grid">
+          <div><label>Tahmini Ücret (₺)</label><input type="number" name="estimate" min="0" step="0.01"></div>
+          <div><label>Parça Maliyeti (₺)</label><input type="number" name="partCost" min="0" step="0.01"></div>
+          <div><label>Kapora / Alınan (₺)</label><input type="number" name="deposit" min="0" step="0.01"></div>
+          <div><label>Toplam Ücret (₺)</label><input type="number" name="total" min="0" step="0.01"></div>
+        </div>
+        <div class="money-sum muted" id="moneySum"></div>
+
+        <div id="historyBox" class="hidden">
+          <h3>Durum Geçmişi</h3>
+          <ul class="history" id="history"></ul>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Kaydet</button>
+          <button type="button" class="btn secondary" id="btnPrint">Kaydet ve Fiş Yazdır</button>
+          <button type="button" class="btn green hidden" id="btnWa">WhatsApp ile Bildir</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn danger hidden" id="btnDelete">Sil</button>
+          <button type="button" class="btn secondary" onclick="show('list')">Vazgeç</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <form id="setForm">
+        <h3>Dükkan Bilgileri (fişte görünür)</h3>
+        <div class="grid">
+          <div><label>Dükkan Adı</label><input type="text" name="shopName"></div>
+          <div><label>Telefon</label><input type="text" name="shopPhone"></div>
+          <div class="full"><label>Adres</label><input type="text" name="shopAddress"></div>
+          <div><label>Fiş No Ön Eki</label><input type="text" name="prefix"></div>
+        </div>
+        <h3>Fiş Alt Yazısı / Servis Şartları</h3>
+        <textarea name="terms" style="min-height:120px"></textarea>
+        <h3>WhatsApp "Cihazınız hazır" mesajı</h3>
+        <p class="muted">Kullanılabilir alanlar: {musteri} {fisno} {cihaz} {ucret} {dukkan}</p>
+        <textarea name="waTemplate"></textarea>
+        <div class="actions"><button type="submit" class="btn">Ayarları Kaydet</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Yedekleme</h3>
+      <p class="muted">Kayıtlar bu bilgisayarın tarayıcısında saklanır. Tarayıcı verisi silinirse kayıtlar da gider; düzenli olarak yedek alın.</p>
+      <div class="actions">
+        <button class="btn" onclick="exportData()">Yedeği İndir (.json)</button>
+        <button class="btn secondary" onclick="document.getElementById('importFile').click()">Yedekten Geri Yükle</button>
+        <button class="btn secondary" onclick="exportCsv()">Excel için CSV İndir</button>
+        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+  </section>
+</main>
+
+<datalist id="brandList">
+  <option>Apple</option><option>Samsung</option><option>Xiaomi</option><option>Redmi</option><option>Huawei</option>
+  <option>Oppo</option><option>Realme</option><option>Vivo</option><option>Honor</option><option>Tecno</option>
+  <option>Infinix</option><option>Reeder</option><option>General Mobile</option><option>TCL</option><option>OnePlus</option><option>Google</option>
+</datalist>
+
+<div id="print-area"></div>
+
+<script>
+const STATUSES = [
+  { key: 'alindi',      label: 'Teslim Alındı',      color: 'var(--s-alindi)' },
+  { key: 'inceleniyor', label: 'İnceleniyor',        color: 'var(--s-inceleniyor)' },
+  { key: 'onay',        label: 'Müşteri Onayı Bekliyor', color: 'var(--s-onay)' },
+  { key: 'parca',       label: 'Parça Bekleniyor',   color: 'var(--s-parca)' },
+  { key: 'hazir',       label: 'Hazır (Teslim Edilecek)', color: 'var(--s-hazir)' },
+  { key: 'teslim',      label: 'Teslim Edildi',      color: 'var(--s-teslim)' },
+  { key: 'iade',        label: 'Tamir Edilemedi / İade', color: 'var(--s-iade)' },
+];
+const OPEN = ['alindi', 'inceleniyor', 'onay', 'parca'];
+const ACCESSORIES = ['Şarj Aleti', 'Kablo', 'Kılıf', 'SIM Kart', 'Hafıza Kartı', 'Kutu', 'Kulaklık'];
+
+const DEFAULT_SETTINGS = {
+  shopName: 'Teknik Servis', shopPhone: '', shopAddress: '', prefix: 'TS-',
+  terms: '1. Cihaz teslim alınırken içindeki veriler için sorumluluk kabul edilmez; yedek almanız önerilir.\n2. Tamiri tamamlanan cihazlar 30 gün içinde teslim alınmalıdır.\n3. Yapılan işlemler 3 ay garantilidir. Sıvı temaslı ve darbeli cihazlarda garanti verilmez.\n4. Cihaz bu fiş ile teslim edilir.',
+  waTemplate: 'Merhaba {musteri}, {fisno} numaralı {cihaz} cihazınızın işlemi tamamlanmıştır. Ücret: {ucret}. Teslim almak için bekliyoruz. {dukkan}',
+};
+
+let db = load();
+let editingId = null;
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('servisDB') || 'null');
+    if (d && Array.isArray(d.records)) { d.settings = { ...DEFAULT_SETTINGS, ...d.settings }; return d; }
+  } catch (e) {}
+  return { records: [], counter: 0, settings: { ...DEFAULT_SETTINGS } };
+}
+function save() { localStorage.setItem('servisDB', JSON.stringify(db)); }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const statusOf = k => STATUSES.find(s => s.key === k) || STATUSES[0];
+const badge = k => { const s = statusOf(k); return `<span class="badge" style="background:${s.color}">${esc(s.label)}</span>`; };
+const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const tl = v => num(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const fmtDate = d => d ? d.split('-').reverse().join('.') : '';
+const nowStr = () => new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+
+/* ---------- Görünümler ---------- */
+function show(view) {
+  ['list', 'form', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== view));
+  document.querySelectorAll('header nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  if (view === 'list') renderList();
+  if (view === 'settings') fillSettings();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('header nav button').forEach(b => b.onclick = () => b.dataset.view === 'form' ? openForm() : show(b.dataset.view));
+
+/* ---------- Liste ---------- */
+$('#statusFilter').innerHTML = `<option value="">Tüm durumlar</option><option value="acik">Açık işler</option>` +
+  STATUSES.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+$('#search').oninput = renderList;
+$('#statusFilter').onchange = renderList;
+
+function renderStats() {
+  const r = db.records, month = today().slice(0, 7);
+  const delivered = r.filter(x => x.status === 'teslim' && (x.deliveredAt || '').slice(0, 7) === month);
+  const revenue = delivered.reduce((a, x) => a + num(x.total), 0);
+  const profit = delivered.reduce((a, x) => a + num(x.total) - num(x.partCost), 0);
+  const cards = [
+    { n: r.filter(x => OPEN.includes(x.status)).length, l: 'Açık iş', f: 'acik' },
+    { n: r.filter(x => x.status === 'hazir').length, l: 'Teslim bekleyen', f: 'hazir' },
+    { n: r.filter(x => x.status === 'parca').length, l: 'Parça bekleyen', f: 'parca' },
+    { n: delivered.length, l: 'Bu ay teslim edilen', f: 'teslim' },
+    { n: tl(revenue), l: 'Bu ay ciro' },
+    { n: tl(profit), l: 'Bu ay kâr (ciro − parça)' },
+  ];
+  $('#stats').innerHTML = cards.map(c => `<div class="stat" data-f="${c.f || ''}"><div class="n">${c.n}</div><div class="l">${c.l}</div></div>`).join('');
+  document.querySelectorAll('.stat').forEach(el => el.onclick = () => { if (el.dataset.f) { $('#statusFilter').value = el.dataset.f; renderList(); } });
+}
+
+function renderList() {
+  renderStats();
+  const q = $('#search').value.trim().toLocaleLowerCase('tr');
+  const f = $('#statusFilter').value;
+  const qDigits = q.replace(/\D/g, '');
+  const list = db.records.filter(r => {
+    if (f === 'acik' && !OPEN.includes(r.status)) return false;
+    if (f && f !== 'acik' && r.status !== f) return false;
+    if (!q) return true;
+    const hay = [r.no, r.customer, r.phone, r.brand, r.model, r.imei, r.fault].join(' ').toLocaleLowerCase('tr');
+    return hay.includes(q) || (qDigits.length >= 4 && String(r.phone).replace(/\D/g, '').includes(qDigits));
+  }).sort((a, b) => b.createdAt - a.createdAt);
+
+  $('#rows').innerHTML = list.length ? list.map(r => `
+    <tr data-id="${r.id}">
+      <td><b>${esc(r.no)}</b></td>
+      <td>${fmtDate(r.date)}</td>
+      <td>${esc(r.customer)}<div class="muted">${esc(r.phone)}</div></td>
+      <td>${esc(r.brand)} ${esc(r.model)}${r.imei ? `<div class="muted">${esc(r.imei)}</div>` : ''}</td>
+      <td class="hide-sm">${esc((r.fault || '').slice(0, 60))}${(r.fault || '').length > 60 ? '…' : ''}</td>
+      <td>${r.total ? tl(r.total) : (r.estimate ? `<span class="muted">~${tl(r.estimate)}</span>` : '')}</td>
+      <td>${badge(r.status)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="7" class="empty">${db.records.length ? 'Aramaya uygun kayıt yok.' : 'Henüz kayıt yok. "+ Yeni Kayıt" ile başlayın.'}</td></tr>`;
+  document.querySelectorAll('#rows tr[data-id]').forEach(tr => tr.onclick = () => openForm(tr.dataset.id));
+}
+
+/* ---------- Form ---------- */
+const form = $('#recForm');
+form.status.innerHTML = STATUSES.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+$('#accChecks').innerHTML = ACCESSORIES.map(a => `<label><input type="checkbox" value="${a}"> ${a}</label>`).join('');
+['estimate', 'deposit', 'total', 'partCost'].forEach(n => form[n].oninput = updateMoney);
+
+function updateMoney() {
+  const total = num(form.total.value) || num(form.estimate.value);
+  const rest = total - num(form.deposit.value);
+  $('#moneySum').textContent = total ? `Kalan ödeme: ${tl(rest)}` : '';
+}
+
+function nextNo() { return db.settings.prefix + String(db.counter + 1).padStart(4, '0'); }
+
+function openForm(id) {
+  editingId = id || null;
+  form.reset();
+  const r = id ? db.records.find(x => x.id === id) : null;
+  $('#formTitle').textContent = r ? `Servis Kaydı — ${r.no}` : 'Yeni Servis Kaydı';
+  const fields = ['no', 'date', 'status', 'due', 'customer', 'phone', 'customerNote', 'brand', 'model', 'imei', 'color', 'passcode', 'condition', 'fault', 'work', 'tech', 'estimate', 'partCost', 'deposit', 'total'];
+  if (r) fields.forEach(f => form[f].value = r[f] ?? '');
+  else { form.no.value = nextNo(); form.date.value = today(); form.status.value = 'alindi'; }
+  const acc = r ? (r.accessories || []) : [];
+  document.querySelectorAll('#accChecks input').forEach(c => c.checked = acc.includes(c.value));
+  $('#btnDelete').classList.toggle('hidden', !r);
+  $('#btnWa').classList.toggle('hidden', !r);
+  $('#historyBox').classList.toggle('hidden', !r);
+  $('#history').innerHTML = r ? (r.history || []).slice().reverse().map(h => `<li>${esc(h.at)} — ${badge(h.status)}</li>`).join('') : '';
+  updateMoney();
+  show('form');
+}
+
+function saveForm() {
+  if (!form.reportValidity()) return null;
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.accessories = [...document.querySelectorAll('#accChecks input:checked')].map(c => c.value);
+  let r;
+  if (editingId) {
+    r = db.records.find(x => x.id === editingId);
+    if (r.status !== data.status) {
+      r.history = r.history || [];
+      r.history.push({ status: data.status, at: nowStr() });
+      if (data.status === 'teslim') r.deliveredAt = today();
+    }
+    Object.assign(r, data, { no: r.no });
+  } else {
+    db.counter++;
+    r = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), createdAt: Date.now(), ...data,
+          no: nextNoFromCounter(), history: [{ status: data.status, at: nowStr() }] };
+    if (data.status === 'teslim') r.deliveredAt = today();
+    db.records.push(r);
+    editingId = r.id;
+  }
+  save();
+  toast('Kaydedildi');
+  return r;
+}
+function nextNoFromCounter() { return db.settings.prefix + String(db.counter).padStart(4, '0'); }
+
+form.onsubmit = e => { e.preventDefault(); if (saveForm()) show('list'); };
+$('#btnPrint').onclick = () => { const r = saveForm(); if (r) { printSlip(r); openForm(r.id); } };
+$('#btnDelete').onclick = () => {
+  const r = db.records.find(x => x.id === editingId);
+  if (r && confirm(`${r.no} numaralı kayıt silinsin mi? Bu işlem geri alınamaz.`)) {
+    db.records = db.records.filter(x => x.id !== editingId); save(); toast('Silindi'); show('list');
+  }
+};
+$('#btnWa').onclick = () => {
+  const r = saveForm(); if (!r) return;
+  let p = String(r.phone).replace(/\D/g, '');
+  if (p.startsWith('0')) p = p.slice(1);
+  if (p.length === 10) p = '90' + p;
+  const s = db.settings;
+  const msg = s.waTemplate
+    .replaceAll('{musteri}', r.customer).replaceAll('{fisno}', r.no)
+    .replaceAll('{cihaz}', `${r.brand} ${r.model}`)
+    .replaceAll('{ucret}', tl(num(r.total) || num(r.estimate)))
+    .replaceAll('{dukkan}', s.shopName + (s.shopPhone ? ' ' + s.shopPhone : ''));
+  window.open(`https://wa.me/${p}?text=${encodeURIComponent(msg)}`, '_blank');
+};
+
+/* ---------- Fiş ---------- */
+function printSlip(r) {
+  const s = db.settings;
+  const total = num(r.total) || num(r.estimate);
+  const one = copy => `
+    <div class="slip">
+      <div class="top">
+        <div><div class="shop">${esc(s.shopName)}</div><div>${esc(s.shopAddress)}</div><div>${esc(s.shopPhone)}</div></div>
+        <div class="no">SERVİS FİŞİ<br>${esc(r.no)}<div class="copy">${copy}</div></div>
+      </div>
+      <table>
+        <tr><td>Tarih</td><td>${fmtDate(r.date)}${r.due ? ` &nbsp; (Tahmini teslim: ${fmtDate(r.due)})` : ''}</td></tr>
+        <tr><td>Müşteri</td><td>${esc(r.customer)} — ${esc(r.phone)}</td></tr>
+        <tr><td>Cihaz</td><td>${esc(r.brand)} ${esc(r.model)} ${r.color ? '(' + esc(r.color) + ')' : ''}</td></tr>
+        ${r.imei ? `<tr><td>IMEI / Seri</td><td>${esc(r.imei)}</td></tr>` : ''}
+        <tr><td>Aksesuarlar</td><td>${esc((r.accessories || []).join(', ') || 'Yok')}</td></tr>
+        ${r.condition ? `<tr><td>Fiziksel Durum</td><td>${esc(r.condition)}</td></tr>` : ''}
+        <tr><td>Arıza</td><td>${esc(r.fault)}</td></tr>
+        ${r.work ? `<tr><td>Yapılan İşlem</td><td>${esc(r.work)}</td></tr>` : ''}
+        <tr><td>${num(r.total) ? 'Ücret' : 'Tahmini Ücret'}</td><td>${total ? tl(total) : '-'}${num(r.deposit) ? ` &nbsp; Alınan: ${tl(r.deposit)} &nbsp; Kalan: ${tl(total - num(r.deposit))}` : ''}</td></tr>
+      </table>
+      <div class="terms">${esc(s.terms)}</div>
+      <div class="sign"><div>Teslim Eden (Müşteri)</div><div>Teslim Alan (Servis)</div></div>
+    </div>`;
+  $('#print-area').innerHTML = one('Müşteri Nüshası') + '<div class="cut">✂ - - - - - - - - - - - - - - - - - - - - - - -</div>' + one('Dükkan Nüshası');
+  window.print();
+}
+
+/* ---------- Ayarlar ---------- */
+const setForm = $('#setForm');
+function fillSettings() { Object.keys(DEFAULT_SETTINGS).forEach(k => setForm[k].value = db.settings[k] ?? ''); }
+setForm.onsubmit = e => {
+  e.preventDefault();
+  Object.keys(DEFAULT_SETTINGS).forEach(k => db.settings[k] = setForm[k].value);
+  save(); applyTitle(); toast('Ayarlar kaydedildi');
+};
+function applyTitle() { $('#shopTitle').textContent = (db.settings.shopName || 'Teknik Servis') + ' — Servis Takip'; }
+
+function download(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function exportData() { download(`servis-yedek-${today()}.json`, JSON.stringify(db, null, 2), 'application/json'); }
+function exportCsv() {
+  const cols = [['no','Fiş No'],['date','Tarih'],['customer','Müşteri'],['phone','Telefon'],['brand','Marka'],['model','Model'],['imei','IMEI'],['fault','Arıza'],['work','Yapılan İşlem'],['estimate','Tahmini'],['partCost','Parça Maliyeti'],['deposit','Kapora'],['total','Toplam'],['status','Durum'],['deliveredAt','Teslim Tarihi']];
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [cols.map(c => cell(c[1])).join(';')].concat(db.records.map(r =>
+    cols.map(([k]) => cell(k === 'status' ? statusOf(r.status).label : r[k])).join(';')));
+  download(`servis-kayitlari-${today()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+}
+$('#importFile').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  file.text().then(t => {
+    const d = JSON.parse(t);
+    if (!Array.isArray(d.records)) throw new Error();
+    if (!confirm(`Yedekte ${d.records.length} kayıt var. Mevcut ${db.records.length} kaydın yerine yüklensin mi?`)) return;
+    db = { records: d.records, counter: d.counter || d.records.length, settings: { ...DEFAULT_SETTINGS, ...d.settings } };
+    save(); applyTitle(); fillSettings(); toast('Yedek geri yüklendi');
+  }).catch(() => alert('Geçersiz yedek dosyası.')).finally(() => e.target.value = '');
+};
+
+applyTitle();
+renderList();
+</script>
+</body>
+</html>
