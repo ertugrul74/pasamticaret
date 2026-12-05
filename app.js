@@ -1,29 +1,8 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, connectAuthEmulator }
-  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  connectFirestoreEmulator, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, runTransaction, writeBatch, arrayUnion,
-} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  auth, fs, $, esc, num, tl, today, fmtDate, nowStr, who, toast, fail, download, csv, setupAuth,
+  collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, runTransaction, writeBatch, arrayUnion,
+} from './firebase.js';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyCqn-xl8VDBgKyC2SfUEYvobR0ueUThNik',
-  authDomain: 'pasam-servis.firebaseapp.com',
-  projectId: 'pasam-servis',
-  storageBucket: 'pasam-servis.firebasestorage.app',
-  messagingSenderId: '96407017199',
-  appId: '1:96407017199:web:b0d29d017488ee9e806d1a',
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-// Yerel önbellek: internet kısa süre giderse kayıtlar görünmeye devam eder, değişiklikler bağlantı gelince gönderilir.
-const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-// Sadece geliştirme sırasında yerel test ortamına bağlanmak için (localhost/?emu). Canlı sitede çalışmaz.
-if (location.hostname === 'localhost' && location.search.includes('emu')) {
-  connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
-  connectFirestoreEmulator(fs, 'localhost', 8080);
-}
 const recordsCol = collection(fs, 'records');
 const settingsDoc = doc(fs, 'meta', 'settings');
 const counterDoc = doc(fs, 'meta', 'counter');
@@ -53,51 +32,11 @@ let settings = { ...DEFAULT_SETTINGS };
 let editingId = null;
 let unsubs = [];
 
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const statusOf = k => STATUSES.find(s => s.key === k) || STATUSES[0];
 const badge = k => { const s = statusOf(k); return `<span class="badge" style="background:${s.color}">${esc(s.label)}</span>`; };
-const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
-const tl = v => num(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
-const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const fmtDate = d => d ? d.split('-').reverse().join('.') : '';
-const nowStr = () => new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
-const who = () => auth.currentUser?.email || '';
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
-function fail(e) {
-  console.error(e);
-  alert(e?.code === 'permission-denied'
-    ? 'Yetkiniz yok. Bu e-posta adresi veritabanı kurallarında izinli değil.'
-    : 'İşlem yapılamadı: ' + (e?.message || e));
-}
 
 /* ---------- Giriş / Çıkış ---------- */
-$('#loginForm').onsubmit = async e => {
-  e.preventDefault();
-  $('#loginErr').textContent = '';
-  const f = e.target;
-  try { await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value); f.reset(); }
-  catch (err) {
-    $('#loginErr').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(err.code)
-      ? 'E-posta veya şifre hatalı.'
-      : err.code === 'auth/too-many-requests' ? 'Çok fazla deneme yapıldı, biraz sonra tekrar deneyin.'
-      : err.code === 'auth/network-request-failed' ? 'İnternet bağlantısı yok.'
-      : 'Giriş yapılamadı: ' + err.code;
-  }
-};
-$('#btnLogout').onclick = () => { if (confirm('Çıkış yapılsın mı?')) signOut(auth); };
-
-onAuthStateChanged(auth, user => {
-  unsubs.forEach(u => u()); unsubs = [];
-  $('#topbar').classList.toggle('hidden', !user);
-  if (!user) {
-    records = [];
-    ['list', 'form', 'settings'].forEach(v => $('#view-' + v).classList.add('hidden'));
-    $('#view-login').classList.remove('hidden');
-    return;
-  }
-  $('#view-login').classList.add('hidden');
-  $('#userEmail').textContent = user.email;
+setupAuth(() => {
   show('list');
   unsubs.push(onSnapshot(recordsCol, { includeMetadataChanges: true }, snap => {
     records = snap.docs.map(d => ({ ...d.data(), id: d.id }));
@@ -108,9 +47,11 @@ onAuthStateChanged(auth, user => {
     settings = { ...DEFAULT_SETTINGS, ...(snap.data() || {}) };
     applyTitle();
   }, fail));
+}, () => {
+  unsubs.forEach(u => u()); unsubs = [];
+  records = [];
+  ['list', 'form', 'settings'].forEach(v => $('#view-' + v).classList.add('hidden'));
 });
-addEventListener('offline', () => $('#netState').textContent = '● Çevrimdışı');
-addEventListener('online', () => $('#netState').textContent = '');
 
 /* ---------- Görünümler ---------- */
 function show(view) {
@@ -310,21 +251,13 @@ setForm.onsubmit = e => {
 function applyTitle() { $('#shopTitle').textContent = (settings.shopName || 'Teknik Servis') + ' — Servis Takip'; }
 
 /* ---------- Yedek / Aktarma ---------- */
-function download(name, content, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 $('#btnExport').onclick = () => {
   const counter = Math.max(0, ...records.map(r => parseInt(String(r.no).replace(/\D/g, '')) || 0));
   download(`servis-yedek-${today()}.json`, JSON.stringify({ records, counter, settings }, null, 2), 'application/json');
 };
 $('#btnCsv').onclick = () => {
-  const cols = [['no', 'Fiş No'], ['date', 'Tarih'], ['customer', 'Müşteri'], ['phone', 'Telefon'], ['brand', 'Marka'], ['model', 'Model'], ['imei', 'IMEI'], ['fault', 'Arıza'], ['work', 'Yapılan İşlem'], ['estimate', 'Tahmini'], ['partCost', 'Parça Maliyeti'], ['deposit', 'Kapora'], ['total', 'Toplam'], ['status', 'Durum'], ['deliveredAt', 'Teslim Tarihi']];
-  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [cols.map(c => cell(c[1])).join(';')].concat(records.map(r =>
-    cols.map(([k]) => cell(k === 'status' ? statusOf(r.status).label : r[k])).join(';')));
-  download(`servis-kayitlari-${today()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  const cols = [['no', 'Fiş No'], ['date', 'Tarih'], ['customer', 'Müşteri'], ['phone', 'Telefon'], ['brand', 'Marka'], ['model', 'Model'], ['imei', 'IMEI'], ['fault', 'Arıza'], ['work', 'Yapılan İşlem'], ['estimate', 'Tahmini'], ['partCost', 'Parça Maliyeti'], ['deposit', 'Kapora'], ['total', 'Toplam'], ['status', 'Durum', r => statusOf(r.status).label], ['deliveredAt', 'Teslim Tarihi']];
+  download(`servis-kayitlari-${today()}.csv`, csv(records, cols), 'text/csv;charset=utf-8');
 };
 $('#btnImport').onclick = () => $('#importFile').click();
 $('#importFile').onchange = e => {
