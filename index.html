@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alacak Defteri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F2ECDD;
+    --paper-2: #ECE4D0;
+    --ink: #22271F;
+    --ink-soft: #5B5748;
+    --rule: #C9BEA0;
+    --debt: #8C3B2E;
+    --paid: #33604A;
+    --stamp: #B08B3A;
+    --card: #FBF8F0;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #1B1912;
+      --paper-2: #211E16;
+      --ink: #EFE8D6;
+      --ink-soft: #A79E86;
+      --rule: #4A4536;
+      --debt: #D98B78;
+      --paid: #7FBE9E;
+      --stamp: #D7B368;
+      --card: #221F16;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #1B1912;
+    --paper-2: #211E16;
+    --ink: #EFE8D6;
+    --ink-soft: #A79E86;
+    --rule: #4A4536;
+    --debt: #D98B78;
+    --paid: #7FBE9E;
+    --stamp: #D7B368;
+    --card: #221F16;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    background-image:
+      linear-gradient(var(--rule) 1px, transparent 1px);
+    background-size: 100% 2.1em;
+    background-position: 0 7.4em;
+    color: var(--ink);
+    font-family: 'Courier Prime', monospace;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 2.4rem 1.5rem 4rem; }
+
+  header.masthead {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 1rem; padding-bottom: 1rem; margin-bottom: .6rem;
+    border-bottom: 3px double var(--ink);
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600; font-style: italic;
+    font-size: clamp(1.7rem, 4vw, 2.4rem);
+    margin: 0; letter-spacing: .01em;
+  }
+  .masthead .sub { color: var(--ink-soft); font-size: .85rem; }
+  .masthead .date { text-align: right; color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
+
+  .totals {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+    margin: 1.6rem 0; border: 1px solid var(--rule); background: var(--card);
+  }
+  .totals div { padding: .9rem 1rem; border-left: 1px solid var(--rule); }
+  .totals div:first-child { border-left: none; }
+  .totals .label { font-family: 'Fraunces', serif; font-style: italic; color: var(--ink-soft); font-size: .78rem; }
+  .totals .num { font-size: 1.25rem; font-weight: 700; margin-top: .15rem; }
+  .totals .verilen .num { color: var(--ink); }
+  .totals .odenen .num { color: var(--paid); }
+  .totals .kalan .num { color: var(--debt); }
+
+  .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+  input, select {
+    font-family: inherit; font-size: .9rem; color: var(--ink);
+    background: var(--card); border: 1px solid var(--rule);
+    padding: .55rem .7rem; border-radius: 2px;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--stamp); outline-offset: 1px; }
+  #search { flex: 1; min-width: 160px; }
+  .btn {
+    font-family: 'Fraunces', serif; font-weight: 600; font-style: italic;
+    cursor: pointer; border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
+    padding: .55rem 1rem; border-radius: 2px; font-size: .9rem; white-space: nowrap;
+  }
+  .btn.ghost { background: transparent; color: var(--ink); }
+  .btn.small { font-size: .78rem; padding: .3rem .6rem; }
+  .btn.paid-btn { border-color: var(--paid); color: var(--paid); background: transparent; }
+  .btn.del-btn { border-color: var(--debt); color: var(--debt); background: transparent; }
+
+  form.new-entry {
+    display: none; grid-template-columns: 1.4fr 1fr 1fr auto; gap: .6rem;
+    background: var(--card); border: 1px solid var(--rule); padding: 1rem; margin-bottom: 1.4rem;
+  }
+  form.new-entry.open { display: grid; }
+  form.new-entry label { display: block; font-size: .72rem; color: var(--ink-soft); margin-bottom: .25rem; font-family: 'Fraunces', serif; font-style: italic; }
+  form.new-entry input { width: 100%; }
+
+  .ledger { border-top: 3px double var(--ink); }
+  .row {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr .9fr .9fr .9fr auto;
+    gap: .6rem; align-items: center;
+    padding: .85rem .2rem; border-bottom: 1px solid var(--rule);
+  }
+  .row.head {
+    font-family: 'Fraunces', serif; font-style: italic; color: var(--ink-soft);
+    font-size: .78rem; border-bottom: 1px solid var(--ink);
+  }
+  .row .name { font-weight: 700; }
+  .row .name .tag { display:block; font-family:'Fraunces',serif; font-style: italic; font-weight: 400; color: var(--ink-soft); font-size: .72rem; }
+  .row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .row .kalan { color: var(--debt); font-weight: 700; }
+  .row.closed .kalan { color: var(--paid); }
+  .row .actions { display: flex; gap: .4rem; justify-content: flex-end; }
+  .row.closed { opacity: .6; }
+
+  .detail { grid-column: 1 / -1; padding: .7rem .2rem 0 .2rem; border-top: 1px dashed var(--rule); margin-top: .6rem; display: none; }
+  .detail.open { display: block; }
+  .pay-list { list-style: none; margin: 0 0 .6rem; padding: 0; font-size: .85rem; }
+  .pay-list li { display: flex; justify-content: space-between; padding: .2rem 0; color: var(--ink-soft); }
+  .pay-form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+  .pay-form label { font-size: .72rem; color: var(--ink-soft); display:block; margin-bottom:.2rem; font-family:'Fraunces',serif; font-style: italic;}
+
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--ink-soft); font-family: 'Fraunces', serif; font-style: italic; font-size: 1rem; }
+
+  footer { text-align: center; color: var(--ink-soft); font-size: .72rem; margin-top: 2.5rem; }
+
+  @media (max-width: 640px) {
+    .row { grid-template-columns: 1fr 1fr auto; row-gap: .3rem; }
+    .row .tarih, .row.head .tarih, .row .odenen, .row.head .odenen { display: none; }
+    form.new-entry { grid-template-columns: 1fr; }
+    .totals { grid-template-columns: 1fr; }
+    .totals div { border-left: none; border-top: 1px solid var(--rule); }
+    .totals div:first-child { border-top: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <h1>Alacak Defteri</h1>
+      <div class="sub">kimden ne kadar alacaklısın, tek bakışta</div>
+    </div>
+    <div class="date" id="bugun"></div>
+  </header>
+
+  <div class="totals">
+    <div class="verilen"><div class="label">toplam verilen</div><div class="num" id="tVerilen">₺0</div></div>
+    <div class="odenen"><div class="label">tahsil edilen</div><div class="num" id="tOdenen">₺0</div></div>
+    <div class="kalan"><div class="label">kalan alacak</div><div class="num" id="tKalan">₺0</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input id="search" type="text" placeholder="isim ara…">
+    <select id="sortSel">
+      <option value="kalan-desc">kalan borca göre (çoktan aza)</option>
+      <option value="date-desc">tarihe göre (yeni)</option>
+      <option value="date-asc">tarihe göre (eski)</option>
+      <option value="name">isme göre</option>
+    </select>
+    <button class="btn" id="toggleForm">+ yeni kayıt</button>
+  </div>
+
+  <form class="new-entry" id="newForm">
+    <div>
+      <label>isim soyisim</label>
+      <input id="fName" required placeholder="Ahmet Yılmaz">
+    </div>
+    <div>
+      <label>borç verilen tarih</label>
+      <input id="fDate" type="date" required>
+    </div>
+    <div>
+      <label>verilen tutar (₺)</label>
+      <input id="fAmount" type="number" min="0" step="0.01" required placeholder="0">
+    </div>
+    <div style="align-self:end;">
+      <button class="btn" type="submit">kaydet</button>
+    </div>
+  </form>
+
+  <div class="ledger">
+    <div class="row head">
+      <div>isim</div><div class="tarih">tarih</div><div class="num">verilen</div><div class="num odenen">ödenen</div><div class="num">kalan</div><div></div>
+    </div>
+    <div id="rows"></div>
+    <div class="empty" id="emptyMsg" style="display:none;">defter boş — ilk kaydını ekle</div>
+  </div>
+
+  <footer>kayıtlar yalnızca bu cihazda, bu sayfada saklanır.</footer>
+</div>
+
+<script>
+const STORE_KEY = 'alacak-defteri-v1';
+const TR = new Intl.NumberFormat('tr-TR', { style:'currency', currency:'TRY', maximumFractionDigits:0 });
+const trDate = d => new Date(d+'T00:00:00').toLocaleDateString('tr-TR', {day:'2-digit',month:'short',year:'numeric'});
+
+function load(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch(e){ return []; } }
+function save(data){ try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch(e){} }
+let records = load();
+let openDetail = null;
+
+document.getElementById('bugun').textContent = new Date().toLocaleDateString('tr-TR', {day:'2-digit', month:'long', year:'numeric'});
+document.getElementById('fDate').valueAsDate = new Date();
+
+function remaining(r){ return r.amount - r.payments.reduce((s,p)=>s+p.amount,0); }
+
+function render(){
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const sort = document.getElementById('sortSel').value;
+  let list = records.filter(r => r.name.toLowerCase().includes(q));
+
+  list.sort((a,b) => {
+    if (sort === 'kalan-desc') return remaining(b) - remaining(a);
+    if (sort === 'date-desc') return b.date.localeCompare(a.date);
+    if (sort === 'date-asc') return a.date.localeCompare(b.date);
+    if (sort === 'name') return a.name.localeCompare(b.name, 'tr');
+    return 0;
+  });
+
+  const rowsEl = document.getElementById('rows');
+  rowsEl.innerHTML = '';
+  document.getElementById('emptyMsg').style.display = records.length ? 'none' : 'block';
+
+  let totalGiven = 0, totalPaid = 0;
+  records.forEach(r => { totalGiven += r.amount; totalPaid += r.payments.reduce((s,p)=>s+p.amount,0); });
+  document.getElementById('tVerilen').textContent = TR.format(totalGiven);
+  document.getElementById('tOdenen').textContent = TR.format(totalPaid);
+  document.getElementById('tKalan').textContent = TR.format(totalGiven - totalPaid);
+
+  list.forEach(r => {
+    const kalan = remaining(r);
+    const closed = kalan <= 0;
+    const row = document.createElement('div');
+    row.className = 'row' + (closed ? ' closed' : '');
+    row.innerHTML = `
+      <div class="name">${escapeHtml(r.name)}<span class="tag">${closed ? 'kapandı ✓' : 'açık'}</span></div>
+      <div class="tarih">${trDate(r.date)}</div>
+      <div class="num">${TR.format(r.amount)}</div>
+      <div class="num odenen">${TR.format(r.amount - kalan)}</div>
+      <div class="num kalan">${TR.format(kalan)}</div>
+      <div class="actions">
+        <button class="btn small ghost" data-act="toggle" data-id="${r.id}">detay</button>
+        <button class="btn small del-btn" data-act="del" data-id="${r.id}">sil</button>
+      </div>
+      <div class="detail ${openDetail===r.id ? 'open':''}" data-detail="${r.id}"></div>
+    `;
+    rowsEl.appendChild(row);
+    if (openDetail === r.id) renderDetail(row.querySelector('[data-detail]'), r);
+  });
+}
+
+function renderDetail(el, r){
+  const kalan = remaining(r);
+  el.innerHTML = `
+    <ul class="pay-list">
+      ${r.payments.length ? r.payments.map(p=>`<li><span>${trDate(p.date)} tahsilat</span><span>${TR.format(p.amount)}</span></li>`).join('') : '<li>henüz ödeme girilmedi</li>'}
+    </ul>
+    ${kalan > 0 ? `
+    <div class="pay-form">
+      <div><label>ödeme tarihi</label><input type="date" class="payDate" value="${new Date().toISOString().slice(0,10)}"></div>
+      <div><label>alınan tutar (₺)</label><input type="number" class="payAmt" min="0.01" step="0.01" max="${kalan}" placeholder="${kalan}"></div>
+      <button class="btn small paid-btn" data-act="addpay" data-id="${r.id}">tahsilat ekle</button>
+      <button class="btn small paid-btn" data-act="fullpay" data-id="${r.id}">tamamını öde</button>
+    </div>` : `<div style="color:var(--paid); font-size:.85rem;">bu hesap kapandı.</div>`}
+  `;
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+document.getElementById('toggleForm').addEventListener('click', () => {
+  document.getElementById('newForm').classList.toggle('open');
+});
+
+document.getElementById('newForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = document.getElementById('fName').value.trim();
+  const date = document.getElementById('fDate').value;
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  if (!name || !date || !(amount > 0)) return;
+  records.push({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, date, amount, payments: [] });
+  save(records);
+  e.target.reset();
+  document.getElementById('fDate').valueAsDate = new Date();
+  document.getElementById('newForm').classList.remove('open');
+  render();
+});
+
+document.getElementById('search').addEventListener('input', render);
+document.getElementById('sortSel').addEventListener('change', render);
+
+document.getElementById('rows').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const r = records.find(x => x.id === id);
+  if (btn.dataset.act === 'toggle') {
+    openDetail = openDetail === id ? null : id;
+    render();
+  } else if (btn.dataset.act === 'del') {
+    if (confirm(`${r.name} kaydını silmek istediğine emin misin?`)) {
+      records = records.filter(x => x.id !== id);
+      save(records);
+      render();
+    }
+  } else if (btn.dataset.act === 'addpay') {
+    const wrap = btn.closest('.detail');
+    const date = wrap.querySelector('.payDate').value || new Date().toISOString().slice(0,10);
+    const amt = parseFloat(wrap.querySelector('.payAmt').value);
+    const kalan = remaining(r);
+    if (!(amt > 0)) return;
+    r.payments.push({ date, amount: Math.min(amt, kalan) });
+    save(records);
+    render();
+  } else if (btn.dataset.act === 'fullpay') {
+    const wrap = btn.closest('.detail');
+    const date = wrap.querySelector('.payDate').value || new Date().toISOString().slice(0,10);
+    const kalan = remaining(r);
+    r.payments.push({ date, amount: kalan });
+    save(records);
+    render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
