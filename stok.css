@@ -1,0 +1,46 @@
+/* Telefon Stok sayfasına özel görünüm */
+.r { text-align: right; }
+table.stock td.r, table.stock th.r { white-space: nowrap; }
+.dev-title { font-weight: 600; }
+.chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #eef1f6; color: #3b4556; margin: 2px 4px 0 0; white-space: nowrap; }
+.chip.sifir { background: #e3f0ff; color: #174a96; }
+.chip.ikinciel { background: #fff1db; color: #8a5300; }
+.chip.yenilenmis { background: #e8f7ee; color: #1f6b43; }
+.chip.warn { background: #fde8e6; color: #a5281b; }
+.pos { color: #1f7a45; font-weight: 600; }
+.neg { color: #c0392b; font-weight: 600; }
+.age { display: inline-block; min-width: 38px; text-align: center; padding: 2px 6px; border-radius: 6px; font-weight: 700; font-size: 13px; }
+.age.a1 { background: #e6f4ea; color: #1f7a45; }
+.age.a2 { background: #fff4d6; color: #8a6100; }
+.age.a3 { background: #ffe4cc; color: #a64b00; }
+.age.a4 { background: #fde2df; color: #a5281b; }
+.list-sum { margin: -4px 0 10px; }
+.stat.warn .n { color: #c0392b; }
+.stat.good .n { color: #1f7a45; }
+
+.calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; position: sticky; top: 0; z-index: 5; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
+.calc div .l { font-size: 12px; color: var(--muted); }
+.calc div .n { font-size: 20px; font-weight: 700; }
+.sale-h { color: #25a244 !important; }
+label.inline { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+
+table.exp td { padding: 6px 8px; }
+table.exp tr:last-child td { border-bottom: 0; }
+.exp-add { margin-top: 6px; grid-template-columns: 2fr 1fr auto !important; }
+
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-top: 8px; }
+table.mini th, table.mini td { padding: 7px 8px; font-size: 14px; }
+table.mini td.r, table.mini th.r { text-align: right; white-space: nowrap; }
+table.mini tbody tr { cursor: default; }
+table.mini tr.click { cursor: pointer; }
+table.mini tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+
+@media print {
+  .label { width: 62mm; border: 1.5px solid #000; border-radius: 6px; padding: 8px 10px; margin: 0 6px 6px 0; display: inline-block; vertical-align: top; page-break-inside: avoid; font-size: 11px; }
+  .label .lb-brand { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .label .lb-model { font-size: 17px; font-weight: 800; line-height: 1.15; }
+  .label .lb-spec { margin: 3px 0; }
+  .label .lb-price { font-size: 24px; font-weight: 800; margin-top: 4px; }
+  .label .lb-foot { font-size: 9px; display: flex; justify-content: space-between; margin-top: 2px; }
+}
+#usedBox h3, #saleBox h3, #historyBox h3 { margin-top: 22px; }

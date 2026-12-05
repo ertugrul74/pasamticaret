@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telefon Stok Takip</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="stok.css">
+</head>
+<body>
+<header class="hidden" id="topbar">
+  <h1 id="shopTitle">Telefon Stok</h1>
+  <div class="modules"><a href="index.html">Teknik Servis</a><a href="stok.html" class="active">Telefon Stok</a></div>
+  <span id="netState" class="muted" style="color:#ffd27a"></span>
+  <span id="userEmail" class="muted" style="color:#cfd7e6"></span>
+  <nav>
+    <button data-view="list" class="active">Stok</button>
+    <button data-view="form">+ Telefon Ekle</button>
+    <button data-view="reports">Raporlar</button>
+    <button data-view="settings">Ayarlar</button>
+    <button id="btnLogout" title="Çıkış yap">Çıkış</button>
+  </nav>
+</header>
+
+<main>
+  <!-- GİRİŞ -->
+  <section id="view-login">
+    <div class="card" style="max-width:380px;margin:60px auto">
+      <h2 style="margin-top:0">Telefon Stok Takip</h2>
+      <p class="muted">Giriş yapın.</p>
+      <form id="loginForm">
+        <div style="margin-bottom:12px"><label>E-posta</label><input type="text" name="email" autocomplete="username" required></div>
+        <div style="margin-bottom:16px"><label>Şifre</label><input type="password" name="password" autocomplete="current-password" required></div>
+        <button class="btn" type="submit" style="width:100%">Giriş Yap</button>
+      </form>
+      <p class="muted" style="color:var(--danger)" id="loginErr"></p>
+    </div>
+  </section>
+
+  <!-- STOK LİSTESİ -->
+  <section id="view-list" class="hidden">
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <div class="toolbar">
+        <input type="text" id="search" placeholder="Ara: stok no, marka, model, IMEI, renk, kimden alındı, kime satıldı...">
+        <select id="fStatus">
+          <option value="elde">Elimdekiler (stok + rezerve + tamirde)</option>
+          <option value="stokta">Sadece satışta olanlar</option>
+          <option value="rezerve">Rezerve</option>
+          <option value="tamirde">Tamirde / Hazırlanıyor</option>
+          <option value="satildi">Satılanlar</option>
+          <option value="iade">Tedarikçiye iade</option>
+          <option value="">Tümü</option>
+        </select>
+        <select id="fKind"><option value="">Sıfır + 2. El</option></select>
+        <select id="fBrand"><option value="">Tüm markalar</option></select>
+        <select id="fAge">
+          <option value="">Tüm süreler</option>
+          <option value="0-30">0–30 gün</option>
+          <option value="31-60">31–60 gün</option>
+          <option value="61-90">61–90 gün</option>
+          <option value="91-99999">90+ gün</option>
+        </select>
+        <select id="fSort">
+          <option value="new">Sıralama: En yeni</option>
+          <option value="old">En uzun bekleyen</option>
+          <option value="profit">En yüksek kâr</option>
+          <option value="margin">En yüksek kâr oranı</option>
+          <option value="priceDesc">Fiyat (yüksek → düşük)</option>
+          <option value="priceAsc">Fiyat (düşük → yüksek)</option>
+        </select>
+        <button class="btn secondary" id="btnLabels" title="Listedeki satılmamış cihazların fiyat etiketlerini yazdır">Etiketleri Yazdır</button>
+        <button class="btn" id="btnNew">+ Telefon Ekle</button>
+      </div>
+      <div class="list-sum muted" id="listSum"></div>
+      <div style="overflow-x:auto">
+        <table class="stock">
+          <thead><tr>
+            <th>Stok No</th><th>Cihaz</th><th>Tür</th><th class="r">Maliyet</th><th class="r">Satış Fiyatı</th><th class="r">Kâr</th><th class="r">Gün</th><th>Durum</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELEFON FORMU -->
+  <section id="view-form" class="hidden">
+    <div class="calc card" id="calcBox"></div>
+    <div class="card">
+      <form id="phForm" autocomplete="off">
+        <h3 id="formTitle">Yeni Telefon</h3>
+        <div class="grid">
+          <div><label>Stok No</label><input type="text" name="no" readonly></div>
+          <div><label>Tür *</label><select name="kind" required></select></div>
+          <div><label>Durum</label><select name="status"></select></div>
+          <div><label>Raf / Vitrin Yeri</label><input type="text" name="location" placeholder="Örn: Vitrin 2"></div>
+        </div>
+        <div class="grid hidden" id="reserveBox" style="margin-top:12px">
+          <div><label>Kime Rezerve</label><input type="text" name="reservedFor"></div>
+          <div><label>Rezerve Telefonu</label><input type="tel" name="reservedPhone"></div>
+          <div><label>Alınan Kapora (₺)</label><input type="number" name="reserveDeposit" min="0" step="0.01"></div>
+          <div><label>Rezerve Bitiş</label><input type="date" name="reserveUntil"></div>
+        </div>
+
+        <h3>Cihaz Bilgileri</h3>
+        <div class="grid">
+          <div><label>Marka *</label><input type="text" name="brand" list="brandList" required></div>
+          <div><label>Model *</label><input type="text" name="model" list="modelList" required placeholder="Örn: iPhone 13, Galaxy A55"></div>
+          <div><label>Hafıza</label><select name="storage"></select></div>
+          <div><label>RAM</label><select name="ram"></select></div>
+          <div><label>Renk</label><input type="text" name="color" list="colorList"></div>
+          <div><label>IMEI 1</label><input type="text" name="imei1" inputmode="numeric" maxlength="17"></div>
+          <div><label>IMEI 2</label><input type="text" name="imei2" inputmode="numeric" maxlength="17"></div>
+          <div><label>Seri No</label><input type="text" name="serial"></div>
+          <div><label>IMEI Kaydı (BTK)</label><select name="imeiReg">
+            <option value="kayitli">Türkiye'de kayıtlı</option>
+            <option value="yurtdisi">Yurt dışı (kayıt gerekli)</option>
+            <option value="bilinmiyor">Kontrol edilmedi</option>
+          </select></div>
+          <div><label>Garanti</label><select name="warranty">
+            <option value="yok">Garantisi yok</option>
+            <option value="resmi">Resmi distribütör garantisi</option>
+            <option value="ithalatci">İthalatçı garantisi</option>
+            <option value="apple">Apple garantisi</option>
+            <option value="dukkan">Dükkan garantisi</option>
+          </select></div>
+          <div><label>Garanti Bitişi</label><input type="date" name="warrantyEnd"></div>
+          <div class="full">
+            <label>Yanında Olanlar</label>
+            <div class="checks" id="extrasChecks"></div>
+          </div>
+        </div>
+
+        <div id="usedBox">
+          <h3>2. El Kondisyon</h3>
+          <div class="grid">
+            <div><label>Pil Sağlığı (%)</label><input type="number" name="battery" min="0" max="100"></div>
+            <div><label>Kozmetik Sınıf</label><select name="grade">
+              <option value="">—</option>
+              <option value="A+">A+ (Sıfır ayarında)</option>
+              <option value="A">A (Çok temiz)</option>
+              <option value="B">B (Hafif kullanım izi)</option>
+              <option value="C">C (Belirgin çizik / ezik)</option>
+            </select></div>
+            <div><label>Değişen Parça</label><input type="text" name="replacedParts" placeholder="Örn: Ekran, batarya — yoksa boş"></div>
+            <div><label>iCloud / Google Hesabı</label><select name="accountLock">
+              <option value="temiz">Çıkış yapıldı (temiz)</option>
+              <option value="kontrol">Kontrol edilmedi</option>
+            </select></div>
+            <div class="full"><label>Kozmetik / Arıza Notu</label><input type="text" name="conditionNote" placeholder="Örn: Kasada hafif çizik, Face ID çalışıyor"></div>
+          </div>
+        </div>
+
+        <h3>Alış</h3>
+        <div class="grid">
+          <div><label>Alış Tarihi *</label><input type="date" name="buyDate" required></div>
+          <div><label>Alış Fiyatı (₺) *</label><input type="number" name="buyPrice" min="0" step="0.01" required></div>
+          <div><label>Kimden Alındı</label><select name="sourceType">
+            <option value="tedarikci">Tedarikçi / Toptancı</option>
+            <option value="musteri">Bireysel (müşteriden)</option>
+            <option value="takas">Takas</option>
+          </select></div>
+          <div><label>Satıcı Adı / Firma</label><input type="text" name="sourceName" list="supplierList"></div>
+          <div><label>Satıcı Telefonu</label><input type="tel" name="sourcePhone"></div>
+          <div id="tcBox"><label>Satıcı T.C. Kimlik No</label><input type="text" name="sourceIdNo" inputmode="numeric" maxlength="11"></div>
+          <div><label>Alış Fatura / Belge No</label><input type="text" name="buyDocNo"></div>
+          <div class="full"><label>Alış Notu</label><input type="text" name="buyNote"></div>
+        </div>
+
+        <h3>Ek Masraflar <span class="muted" style="font-weight:400">(tamir, parça, temizlik, kargo… maliyete eklenir)</span></h3>
+        <table class="exp"><tbody id="expRows"></tbody></table>
+        <div class="grid exp-add">
+          <div><input type="text" id="expDesc" placeholder="Açıklama (örn: Batarya değişimi)"></div>
+          <div><input type="number" id="expAmount" min="0" step="0.01" placeholder="Tutar (₺)"></div>
+          <div><button type="button" class="btn secondary" id="btnAddExp">+ Masraf Ekle</button></div>
+        </div>
+
+        <h3>Satış Fiyatı</h3>
+        <div class="grid">
+          <div><label>Etiket / Satış Fiyatı (₺)</label><input type="number" name="listPrice" min="0" step="0.01"></div>
+          <div><label>En Düşük Satış Fiyatı (₺)</label><input type="number" name="minPrice" min="0" step="0.01"></div>
+          <div class="full muted" id="priceHint"></div>
+        </div>
+
+        <!-- SATIŞ -->
+        <div id="saleBox" class="hidden">
+          <h3 class="sale-h">Satış</h3>
+          <div class="grid">
+            <div><label>Satış Tarihi *</label><input type="date" name="saleDate"></div>
+            <div><label>Satış Fiyatı (₺) *</label><input type="number" name="salePrice" min="0" step="0.01"></div>
+            <div><label>Ödeme Şekli</label><select name="payment">
+              <option value="nakit">Nakit</option>
+              <option value="kart">Kredi kartı (tek çekim)</option>
+              <option value="taksit">Kredi kartı (taksitli)</option>
+              <option value="havale">Havale / EFT</option>
+              <option value="karma">Karma (nakit + kart)</option>
+            </select></div>
+            <div><label>POS Komisyon Oranı (%)</label><input type="number" name="commissionRate" min="0" step="0.01"></div>
+            <div><label>Kartla Ödenen Tutar (₺)</label><input type="number" name="cardAmount" min="0" step="0.01"></div>
+            <div><label>Komisyon (₺)</label><input type="number" name="commission" min="0" step="0.01"></div>
+            <div><label>Alıcı Adı</label><input type="text" name="buyerName"></div>
+            <div><label>Alıcı Telefonu</label><input type="tel" name="buyerPhone"></div>
+            <div><label>Verilen Dükkan Garantisi</label><input type="text" name="saleWarranty" list="warrantyList" placeholder="Örn: 3 ay"></div>
+            <div class="full"><label class="inline"><input type="checkbox" name="hasTrade"> Takas ile satış (müşteriden cihaz alındı)</label></div>
+          </div>
+          <div class="grid hidden" id="tradeBox" style="margin-top:8px">
+            <div><label>Takas Cihaz Markası</label><input type="text" name="tradeBrand" list="brandList"></div>
+            <div><label>Takas Cihaz Modeli</label><input type="text" name="tradeModel"></div>
+            <div><label>Takas IMEI</label><input type="text" name="tradeImei" inputmode="numeric"></div>
+            <div><label>Takas Değeri (₺)</label><input type="number" name="tradeValue" min="0" step="0.01"></div>
+          </div>
+          <div class="grid" style="margin-top:8px"><div class="full"><label>Satış Notu</label><input type="text" name="saleNote"></div></div>
+          <div class="muted" id="saleHint" style="margin-top:8px"></div>
+        </div>
+
+        <div id="historyBox" class="hidden">
+          <h3>Geçmiş</h3>
+          <ul class="history" id="history"></ul>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Kaydet</button>
+          <button type="button" class="btn green" id="btnSell">Satış Yap</button>
+          <button type="button" class="btn green hidden" id="btnCompleteSale">Satışı Tamamla</button>
+          <button type="button" class="btn secondary hidden" id="btnSaleDoc">Satış Belgesi Yazdır</button>
+          <button type="button" class="btn secondary hidden" id="btnUndoSale">Satışı Geri Al (İade)</button>
+          <button type="button" class="btn secondary" id="btnLabel">Fiyat Etiketi Yazdır</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn danger hidden" id="btnDelete">Sil</button>
+          <button type="button" class="btn secondary" id="btnCancel">Vazgeç</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- RAPORLAR -->
+  <section id="view-reports" class="hidden">
+    <div class="card">
+      <div class="toolbar">
+        <select id="rPeriod">
+          <option value="thisMonth">Bu ay</option>
+          <option value="lastMonth">Geçen ay</option>
+          <option value="last30">Son 30 gün</option>
+          <option value="thisYear">Bu yıl</option>
+          <option value="all">Tüm zamanlar</option>
+          <option value="custom">Tarih aralığı seç…</option>
+        </select>
+        <input type="date" id="rFrom" class="hidden"> <input type="date" id="rTo" class="hidden">
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn secondary" id="btnCsvSales">Satışları CSV İndir</button>
+        <button class="btn secondary" id="btnCsvStock">Stoğu CSV İndir</button>
+        <button class="btn secondary" id="btnBackup">Yedek İndir (.json)</button>
+      </div>
+      <div class="stats" id="rStats"></div>
+      <div class="report-grid">
+        <div><h3>Türe Göre</h3><table class="mini" id="rByKind"></table></div>
+        <div><h3>Markaya Göre</h3><table class="mini" id="rByBrand"></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Stok Yaşlandırma <span class="muted" style="font-weight:400">(elimdeki cihazlar kaç gündür bekliyor)</span></h3>
+      <table class="mini" id="rAging"></table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Son 12 Ay</h3>
+      <div style="overflow-x:auto"><table class="mini" id="rMonthly"></table></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Dönemde Satılan Cihazlar</h3>
+      <div style="overflow-x:auto"><table class="mini" id="rSales"></table></div>
+    </div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <form id="setForm">
+        <h3>Stok Ayarları</h3>
+        <div class="grid">
+          <div><label>Stok No Ön Eki</label><input type="text" name="prefix"></div>
+          <div><label>Uzun bekleme uyarısı (gün)</label><input type="number" name="agingDays" min="1"></div>
+          <div><label>Hedef kâr oranı (%) — fiyat önerisi için</label><input type="number" name="targetMargin" min="0" step="0.1"></div>
+          <div><label>Kart tek çekim komisyonu (%)</label><input type="number" name="cardRate" min="0" step="0.01"></div>
+          <div><label>Taksitli satış komisyonu (%)</label><input type="number" name="installmentRate" min="0" step="0.01"></div>
+          <div><label>Varsayılan dükkan garantisi (2. el)</label><input type="text" name="defaultWarranty" list="warrantyList"></div>
+        </div>
+        <h3>Satış Belgesi Alt Yazısı / Şartlar</h3>
+        <textarea name="saleTerms" style="min-height:110px"></textarea>
+        <p class="muted">Dükkan adı, adres ve telefon Teknik Servis → Ayarlar'dan alınır.</p>
+        <div class="actions"><button type="submit" class="btn">Ayarları Kaydet</button></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<datalist id="brandList">
+  <option>Apple</option><option>Samsung</option><option>Xiaomi</option><option>Redmi</option><option>Poco</option><option>Huawei</option>
+  <option>Oppo</option><option>Realme</option><option>Vivo</option><option>Honor</option><option>Tecno</option>
+  <option>Infinix</option><option>Reeder</option><option>General Mobile</option><option>TCL</option><option>OnePlus</option><option>Google</option><option>Nothing</option><option>Motorola</option>
+</datalist>
+<datalist id="modelList"></datalist>
+<datalist id="supplierList"></datalist>
+<datalist id="colorList">
+  <option>Siyah</option><option>Beyaz</option><option>Gri</option><option>Gümüş</option><option>Altın</option><option>Mavi</option>
+  <option>Lacivert</option><option>Yeşil</option><option>Mor</option><option>Pembe</option><option>Kırmızı</option><option>Titanyum</option>
+</datalist>
+<datalist id="warrantyList"><option>Garantisiz</option><option>1 ay</option><option>3 ay</option><option>6 ay</option><option>1 yıl</option></datalist>
+
+<div id="print-area"></div>
+<script type="module" src="stok.js"></script>
+</body>
+</html>

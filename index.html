@@ -4,87 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teknik Servis Takip</title>
-<style>
-  :root {
-    --bg: #f4f5f7; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
-    --primary: #1f5fbf; --primary-dark: #174a96; --danger: #c0392b;
-    --s-alindi: #6b7280; --s-inceleniyor: #b7791f; --s-parca: #9b4dca; --s-onay: #d9480f;
-    --s-hazir: #2f855a; --s-teslim: #1f5fbf; --s-iade: #c0392b;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
-  header { background: #16213a; color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  header nav button { background: transparent; color: #cfd7e6; border: 1px solid transparent; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
-  header nav button.active, header nav button:hover { background: rgba(255,255,255,.12); color: #fff; }
-  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; }
-  .stat .n { font-size: 26px; font-weight: 700; }
-  .stat .l { color: var(--muted); font-size: 13px; }
-  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-  .toolbar input, .toolbar select { padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; }
-  .toolbar input { flex: 1; min-width: 220px; }
-  button.btn { background: var(--primary); color: #fff; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer; font-size: 14px; font-weight: 600; }
-  button.btn:hover { background: var(--primary-dark); }
-  button.btn.secondary { background: #e8ecf2; color: var(--text); }
-  button.btn.secondary:hover { background: #dbe1ea; }
-  button.btn.danger { background: var(--danger); }
-  button.btn.green { background: #25a244; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .03em; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: #f7f9fc; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
-  form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
-  form h3 { margin: 22px 0 10px; font-size: 15px; color: var(--primary); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-  form h3:first-child { margin-top: 0; }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input[type=text], input[type=password], input[type=tel], input[type=number], input[type=date], select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; }
-  textarea { min-height: 70px; resize: vertical; }
-  .full { grid-column: 1 / -1; }
-  .toolbar input[type=text], .toolbar select { width: auto; }
-  .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-  .checks label { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; margin: 0; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
-  .actions .spacer { flex: 1; }
-  .history { list-style: none; padding: 0; margin: 0; }
-  .history li { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
-  .money-sum { font-size: 14px; margin-top: 8px; }
-  .hidden { display: none !important; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #16213a; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; z-index: 50; }
-  @media (max-width: 700px) {
-    .hide-sm { display: none; }
-    main { padding: 12px; }
-  }
-
-  /* --- Yazdırma: servis fişi --- */
-  #print-area { display: none; }
-  @media print {
-    body { background: #fff; }
-    header, main, .toast { display: none !important; }
-    #print-area { display: block; font-size: 12px; color: #000; }
-    .slip { border: 1px solid #000; padding: 12px 14px; margin-bottom: 10px; page-break-inside: avoid; }
-    .slip .top { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
-    .slip .shop { font-size: 16px; font-weight: 700; }
-    .slip .no { font-size: 15px; font-weight: 700; text-align: right; }
-    .slip table td { border: 0; padding: 2px 4px; }
-    .slip table td:first-child { width: 120px; font-weight: 600; }
-    .slip .terms { font-size: 10px; margin-top: 8px; white-space: pre-wrap; }
-    .slip .sign { display: flex; justify-content: space-between; margin-top: 22px; }
-    .slip .sign div { width: 45%; border-top: 1px solid #000; text-align: center; padding-top: 3px; }
-    .slip .copy { font-size: 10px; text-transform: uppercase; }
-    .cut { border-top: 1px dashed #000; margin: 10px 0; text-align: center; font-size: 10px; }
-  }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="hidden" id="topbar">
   <h1 id="shopTitle">Teknik Servis Takip</h1>
+  <div class="modules"><a href="index.html" class="active">Teknik Servis</a><a href="stok.html">Telefon Stok</a></div>
   <span id="netState" class="muted" style="color:#ffd27a"></span>
   <span id="userEmail" class="muted" style="color:#cfd7e6"></span>
   <nav>
