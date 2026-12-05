@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Sadece bu listedeki e-posta adresleriyle giriş yapan kişiler kayıtları görebilir ve değiştirebilir.
+    // Yeni çalışan eklerken: Authentication > Users'tan hesabını açın, e-postasını buraya ekleyip Publish'e basın.
+    function izinli() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'ORNEK1@gmail.com',
+          'ORNEK2@gmail.com'
+        ];
+    }
+    match /{document=**} {
+      allow read, write: if izinli();
+    }
+  }
+}
