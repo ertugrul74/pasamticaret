@@ -35,7 +35,7 @@ export const today = () => { const d = new Date(); return new Date(d - d.getTime
 export const fmtDate = d => d ? d.split('-').reverse().join('.') : '';
 export const nowStr = () => new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
 export const who = () => auth.currentUser?.email || '';
-export function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
+export function toast(msg) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2500); }
 export function fail(e) {
   console.error(e);
   alert(e?.code === 'permission-denied'
