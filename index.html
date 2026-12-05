@@ -44,7 +44,7 @@
   form h3 { margin: 22px 0 10px; font-size: 15px; color: var(--primary); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
   form h3:first-child { margin-top: 0; }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input[type=text], input[type=tel], input[type=number], input[type=date], select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; }
+  input[type=text], input[type=password], input[type=tel], input[type=number], input[type=date], select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; }
   textarea { min-height: 70px; resize: vertical; }
   .full { grid-column: 1 / -1; }
   .toolbar input[type=text], .toolbar select { width: auto; }
@@ -83,24 +83,41 @@
 </style>
 </head>
 <body>
-<header>
+<header class="hidden" id="topbar">
   <h1 id="shopTitle">Teknik Servis Takip</h1>
+  <span id="netState" class="muted" style="color:#ffd27a"></span>
+  <span id="userEmail" class="muted" style="color:#cfd7e6"></span>
   <nav>
     <button data-view="list" class="active">Kayıtlar</button>
     <button data-view="form">+ Yeni Kayıt</button>
     <button data-view="settings">Ayarlar</button>
+    <button id="btnLogout" title="Çıkış yap">Çıkış</button>
   </nav>
 </header>
 
 <main>
+  <!-- GİRİŞ -->
+  <section id="view-login">
+    <div class="card" style="max-width:380px;margin:60px auto">
+      <h2 style="margin-top:0">Teknik Servis Takip</h2>
+      <p class="muted" id="loginMsg">Giriş yapın.</p>
+      <form id="loginForm">
+        <div style="margin-bottom:12px"><label>E-posta</label><input type="text" name="email" autocomplete="username" required></div>
+        <div style="margin-bottom:16px"><label>Şifre</label><input type="password" name="password" autocomplete="current-password" required></div>
+        <button class="btn" type="submit" style="width:100%">Giriş Yap</button>
+      </form>
+      <p class="muted" style="color:var(--danger)" id="loginErr"></p>
+    </div>
+  </section>
+
   <!-- LİSTE -->
-  <section id="view-list">
+  <section id="view-list" class="hidden">
     <div class="stats" id="stats"></div>
     <div class="card">
       <div class="toolbar">
         <input type="text" id="search" placeholder="Ara: fiş no, müşteri, telefon, marka, model, IMEI...">
         <select id="statusFilter"></select>
-        <button class="btn" onclick="openForm()">+ Yeni Kayıt</button>
+        <button class="btn" id="btnNew">+ Yeni Kayıt</button>
       </div>
       <div style="overflow-x:auto">
         <table>
@@ -173,7 +190,7 @@
           <button type="button" class="btn green hidden" id="btnWa">WhatsApp ile Bildir</button>
           <span class="spacer"></span>
           <button type="button" class="btn danger hidden" id="btnDelete">Sil</button>
-          <button type="button" class="btn secondary" onclick="show('list')">Vazgeç</button>
+          <button type="button" class="btn secondary" id="btnCancel">Vazgeç</button>
         </div>
       </form>
     </div>
@@ -199,12 +216,13 @@
       </form>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">Yedekleme</h3>
-      <p class="muted">Kayıtlar bu bilgisayarın tarayıcısında saklanır. Tarayıcı verisi silinirse kayıtlar da gider; düzenli olarak yedek alın.</p>
+      <h3 style="margin-top:0">Yedekleme ve Aktarma</h3>
+      <p class="muted">Kayıtlar internette (Firebase) saklanır ve giriş yapan herkes aynı kayıtları anlık olarak görür. Yine de ara sıra yedek almanız önerilir.</p>
       <div class="actions">
-        <button class="btn" onclick="exportData()">Yedeği İndir (.json)</button>
-        <button class="btn secondary" onclick="document.getElementById('importFile').click()">Yedekten Geri Yükle</button>
-        <button class="btn secondary" onclick="exportCsv()">Excel için CSV İndir</button>
+        <button class="btn" id="btnExport">Yedeği İndir (.json)</button>
+        <button class="btn secondary" id="btnImport">Yedek Dosyasından Aktar</button>
+        <button class="btn secondary" id="btnLocal">Bu Tarayıcıdaki Eski Kayıtları Aktar</button>
+        <button class="btn secondary" id="btnCsv">Excel için CSV İndir</button>
         <input type="file" id="importFile" accept=".json,application/json" class="hidden">
       </div>
     </div>
@@ -219,253 +237,6 @@
 
 <div id="print-area"></div>
 
-<script>
-const STATUSES = [
-  { key: 'alindi',      label: 'Teslim Alındı',      color: 'var(--s-alindi)' },
-  { key: 'inceleniyor', label: 'İnceleniyor',        color: 'var(--s-inceleniyor)' },
-  { key: 'onay',        label: 'Müşteri Onayı Bekliyor', color: 'var(--s-onay)' },
-  { key: 'parca',       label: 'Parça Bekleniyor',   color: 'var(--s-parca)' },
-  { key: 'hazir',       label: 'Hazır (Teslim Edilecek)', color: 'var(--s-hazir)' },
-  { key: 'teslim',      label: 'Teslim Edildi',      color: 'var(--s-teslim)' },
-  { key: 'iade',        label: 'Tamir Edilemedi / İade', color: 'var(--s-iade)' },
-];
-const OPEN = ['alindi', 'inceleniyor', 'onay', 'parca'];
-const ACCESSORIES = ['Şarj Aleti', 'Kablo', 'Kılıf', 'SIM Kart', 'Hafıza Kartı', 'Kutu', 'Kulaklık'];
-
-const DEFAULT_SETTINGS = {
-  shopName: 'Teknik Servis', shopPhone: '', shopAddress: '', prefix: 'TS-',
-  terms: '1. Cihaz teslim alınırken içindeki veriler için sorumluluk kabul edilmez; yedek almanız önerilir.\n2. Tamiri tamamlanan cihazlar 30 gün içinde teslim alınmalıdır.\n3. Yapılan işlemler 3 ay garantilidir. Sıvı temaslı ve darbeli cihazlarda garanti verilmez.\n4. Cihaz bu fiş ile teslim edilir.',
-  waTemplate: 'Merhaba {musteri}, {fisno} numaralı {cihaz} cihazınızın işlemi tamamlanmıştır. Ücret: {ucret}. Teslim almak için bekliyoruz. {dukkan}',
-};
-
-let db = load();
-let editingId = null;
-
-function load() {
-  try {
-    const d = JSON.parse(localStorage.getItem('servisDB') || 'null');
-    if (d && Array.isArray(d.records)) { d.settings = { ...DEFAULT_SETTINGS, ...d.settings }; return d; }
-  } catch (e) {}
-  return { records: [], counter: 0, settings: { ...DEFAULT_SETTINGS } };
-}
-function save() { localStorage.setItem('servisDB', JSON.stringify(db)); }
-
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const statusOf = k => STATUSES.find(s => s.key === k) || STATUSES[0];
-const badge = k => { const s = statusOf(k); return `<span class="badge" style="background:${s.color}">${esc(s.label)}</span>`; };
-const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
-const tl = v => num(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
-const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const fmtDate = d => d ? d.split('-').reverse().join('.') : '';
-const nowStr = () => new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
-
-/* ---------- Görünümler ---------- */
-function show(view) {
-  ['list', 'form', 'settings'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== view));
-  document.querySelectorAll('header nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  if (view === 'list') renderList();
-  if (view === 'settings') fillSettings();
-  window.scrollTo(0, 0);
-}
-document.querySelectorAll('header nav button').forEach(b => b.onclick = () => b.dataset.view === 'form' ? openForm() : show(b.dataset.view));
-
-/* ---------- Liste ---------- */
-$('#statusFilter').innerHTML = `<option value="">Tüm durumlar</option><option value="acik">Açık işler</option>` +
-  STATUSES.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
-$('#search').oninput = renderList;
-$('#statusFilter').onchange = renderList;
-
-function renderStats() {
-  const r = db.records, month = today().slice(0, 7);
-  const delivered = r.filter(x => x.status === 'teslim' && (x.deliveredAt || '').slice(0, 7) === month);
-  const revenue = delivered.reduce((a, x) => a + num(x.total), 0);
-  const profit = delivered.reduce((a, x) => a + num(x.total) - num(x.partCost), 0);
-  const cards = [
-    { n: r.filter(x => OPEN.includes(x.status)).length, l: 'Açık iş', f: 'acik' },
-    { n: r.filter(x => x.status === 'hazir').length, l: 'Teslim bekleyen', f: 'hazir' },
-    { n: r.filter(x => x.status === 'parca').length, l: 'Parça bekleyen', f: 'parca' },
-    { n: delivered.length, l: 'Bu ay teslim edilen', f: 'teslim' },
-    { n: tl(revenue), l: 'Bu ay ciro' },
-    { n: tl(profit), l: 'Bu ay kâr (ciro − parça)' },
-  ];
-  $('#stats').innerHTML = cards.map(c => `<div class="stat" data-f="${c.f || ''}"><div class="n">${c.n}</div><div class="l">${c.l}</div></div>`).join('');
-  document.querySelectorAll('.stat').forEach(el => el.onclick = () => { if (el.dataset.f) { $('#statusFilter').value = el.dataset.f; renderList(); } });
-}
-
-function renderList() {
-  renderStats();
-  const q = $('#search').value.trim().toLocaleLowerCase('tr');
-  const f = $('#statusFilter').value;
-  const qDigits = q.replace(/\D/g, '');
-  const list = db.records.filter(r => {
-    if (f === 'acik' && !OPEN.includes(r.status)) return false;
-    if (f && f !== 'acik' && r.status !== f) return false;
-    if (!q) return true;
-    const hay = [r.no, r.customer, r.phone, r.brand, r.model, r.imei, r.fault].join(' ').toLocaleLowerCase('tr');
-    return hay.includes(q) || (qDigits.length >= 4 && String(r.phone).replace(/\D/g, '').includes(qDigits));
-  }).sort((a, b) => b.createdAt - a.createdAt);
-
-  $('#rows').innerHTML = list.length ? list.map(r => `
-    <tr data-id="${r.id}">
-      <td><b>${esc(r.no)}</b></td>
-      <td>${fmtDate(r.date)}</td>
-      <td>${esc(r.customer)}<div class="muted">${esc(r.phone)}</div></td>
-      <td>${esc(r.brand)} ${esc(r.model)}${r.imei ? `<div class="muted">${esc(r.imei)}</div>` : ''}</td>
-      <td class="hide-sm">${esc((r.fault || '').slice(0, 60))}${(r.fault || '').length > 60 ? '…' : ''}</td>
-      <td>${r.total ? tl(r.total) : (r.estimate ? `<span class="muted">~${tl(r.estimate)}</span>` : '')}</td>
-      <td>${badge(r.status)}</td>
-    </tr>`).join('')
-    : `<tr><td colspan="7" class="empty">${db.records.length ? 'Aramaya uygun kayıt yok.' : 'Henüz kayıt yok. "+ Yeni Kayıt" ile başlayın.'}</td></tr>`;
-  document.querySelectorAll('#rows tr[data-id]').forEach(tr => tr.onclick = () => openForm(tr.dataset.id));
-}
-
-/* ---------- Form ---------- */
-const form = $('#recForm');
-form.status.innerHTML = STATUSES.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
-$('#accChecks').innerHTML = ACCESSORIES.map(a => `<label><input type="checkbox" value="${a}"> ${a}</label>`).join('');
-['estimate', 'deposit', 'total', 'partCost'].forEach(n => form[n].oninput = updateMoney);
-
-function updateMoney() {
-  const total = num(form.total.value) || num(form.estimate.value);
-  const rest = total - num(form.deposit.value);
-  $('#moneySum').textContent = total ? `Kalan ödeme: ${tl(rest)}` : '';
-}
-
-function nextNo() { return db.settings.prefix + String(db.counter + 1).padStart(4, '0'); }
-
-function openForm(id) {
-  editingId = id || null;
-  form.reset();
-  const r = id ? db.records.find(x => x.id === id) : null;
-  $('#formTitle').textContent = r ? `Servis Kaydı — ${r.no}` : 'Yeni Servis Kaydı';
-  const fields = ['no', 'date', 'status', 'due', 'customer', 'phone', 'customerNote', 'brand', 'model', 'imei', 'color', 'passcode', 'condition', 'fault', 'work', 'tech', 'estimate', 'partCost', 'deposit', 'total'];
-  if (r) fields.forEach(f => form[f].value = r[f] ?? '');
-  else { form.no.value = nextNo(); form.date.value = today(); form.status.value = 'alindi'; }
-  const acc = r ? (r.accessories || []) : [];
-  document.querySelectorAll('#accChecks input').forEach(c => c.checked = acc.includes(c.value));
-  $('#btnDelete').classList.toggle('hidden', !r);
-  $('#btnWa').classList.toggle('hidden', !r);
-  $('#historyBox').classList.toggle('hidden', !r);
-  $('#history').innerHTML = r ? (r.history || []).slice().reverse().map(h => `<li>${esc(h.at)} — ${badge(h.status)}</li>`).join('') : '';
-  updateMoney();
-  show('form');
-}
-
-function saveForm() {
-  if (!form.reportValidity()) return null;
-  const data = Object.fromEntries(new FormData(form).entries());
-  data.accessories = [...document.querySelectorAll('#accChecks input:checked')].map(c => c.value);
-  let r;
-  if (editingId) {
-    r = db.records.find(x => x.id === editingId);
-    if (r.status !== data.status) {
-      r.history = r.history || [];
-      r.history.push({ status: data.status, at: nowStr() });
-      if (data.status === 'teslim') r.deliveredAt = today();
-    }
-    Object.assign(r, data, { no: r.no });
-  } else {
-    db.counter++;
-    r = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), createdAt: Date.now(), ...data,
-          no: nextNoFromCounter(), history: [{ status: data.status, at: nowStr() }] };
-    if (data.status === 'teslim') r.deliveredAt = today();
-    db.records.push(r);
-    editingId = r.id;
-  }
-  save();
-  toast('Kaydedildi');
-  return r;
-}
-function nextNoFromCounter() { return db.settings.prefix + String(db.counter).padStart(4, '0'); }
-
-form.onsubmit = e => { e.preventDefault(); if (saveForm()) show('list'); };
-$('#btnPrint').onclick = () => { const r = saveForm(); if (r) { printSlip(r); openForm(r.id); } };
-$('#btnDelete').onclick = () => {
-  const r = db.records.find(x => x.id === editingId);
-  if (r && confirm(`${r.no} numaralı kayıt silinsin mi? Bu işlem geri alınamaz.`)) {
-    db.records = db.records.filter(x => x.id !== editingId); save(); toast('Silindi'); show('list');
-  }
-};
-$('#btnWa').onclick = () => {
-  const r = saveForm(); if (!r) return;
-  let p = String(r.phone).replace(/\D/g, '');
-  if (p.startsWith('0')) p = p.slice(1);
-  if (p.length === 10) p = '90' + p;
-  const s = db.settings;
-  const msg = s.waTemplate
-    .replaceAll('{musteri}', r.customer).replaceAll('{fisno}', r.no)
-    .replaceAll('{cihaz}', `${r.brand} ${r.model}`)
-    .replaceAll('{ucret}', tl(num(r.total) || num(r.estimate)))
-    .replaceAll('{dukkan}', s.shopName + (s.shopPhone ? ' ' + s.shopPhone : ''));
-  window.open(`https://wa.me/${p}?text=${encodeURIComponent(msg)}`, '_blank');
-};
-
-/* ---------- Fiş ---------- */
-function printSlip(r) {
-  const s = db.settings;
-  const total = num(r.total) || num(r.estimate);
-  const one = copy => `
-    <div class="slip">
-      <div class="top">
-        <div><div class="shop">${esc(s.shopName)}</div><div>${esc(s.shopAddress)}</div><div>${esc(s.shopPhone)}</div></div>
-        <div class="no">SERVİS FİŞİ<br>${esc(r.no)}<div class="copy">${copy}</div></div>
-      </div>
-      <table>
-        <tr><td>Tarih</td><td>${fmtDate(r.date)}${r.due ? ` &nbsp; (Tahmini teslim: ${fmtDate(r.due)})` : ''}</td></tr>
-        <tr><td>Müşteri</td><td>${esc(r.customer)} — ${esc(r.phone)}</td></tr>
-        <tr><td>Cihaz</td><td>${esc(r.brand)} ${esc(r.model)} ${r.color ? '(' + esc(r.color) + ')' : ''}</td></tr>
-        ${r.imei ? `<tr><td>IMEI / Seri</td><td>${esc(r.imei)}</td></tr>` : ''}
-        <tr><td>Aksesuarlar</td><td>${esc((r.accessories || []).join(', ') || 'Yok')}</td></tr>
-        ${r.condition ? `<tr><td>Fiziksel Durum</td><td>${esc(r.condition)}</td></tr>` : ''}
-        <tr><td>Arıza</td><td>${esc(r.fault)}</td></tr>
-        ${r.work ? `<tr><td>Yapılan İşlem</td><td>${esc(r.work)}</td></tr>` : ''}
-        <tr><td>${num(r.total) ? 'Ücret' : 'Tahmini Ücret'}</td><td>${total ? tl(total) : '-'}${num(r.deposit) ? ` &nbsp; Alınan: ${tl(r.deposit)} &nbsp; Kalan: ${tl(total - num(r.deposit))}` : ''}</td></tr>
-      </table>
-      <div class="terms">${esc(s.terms)}</div>
-      <div class="sign"><div>Teslim Eden (Müşteri)</div><div>Teslim Alan (Servis)</div></div>
-    </div>`;
-  $('#print-area').innerHTML = one('Müşteri Nüshası') + '<div class="cut">✂ - - - - - - - - - - - - - - - - - - - - - - -</div>' + one('Dükkan Nüshası');
-  window.print();
-}
-
-/* ---------- Ayarlar ---------- */
-const setForm = $('#setForm');
-function fillSettings() { Object.keys(DEFAULT_SETTINGS).forEach(k => setForm[k].value = db.settings[k] ?? ''); }
-setForm.onsubmit = e => {
-  e.preventDefault();
-  Object.keys(DEFAULT_SETTINGS).forEach(k => db.settings[k] = setForm[k].value);
-  save(); applyTitle(); toast('Ayarlar kaydedildi');
-};
-function applyTitle() { $('#shopTitle').textContent = (db.settings.shopName || 'Teknik Servis') + ' — Servis Takip'; }
-
-function download(name, content, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = name; a.click(); URL.revokeObjectURL(a.href);
-}
-function exportData() { download(`servis-yedek-${today()}.json`, JSON.stringify(db, null, 2), 'application/json'); }
-function exportCsv() {
-  const cols = [['no','Fiş No'],['date','Tarih'],['customer','Müşteri'],['phone','Telefon'],['brand','Marka'],['model','Model'],['imei','IMEI'],['fault','Arıza'],['work','Yapılan İşlem'],['estimate','Tahmini'],['partCost','Parça Maliyeti'],['deposit','Kapora'],['total','Toplam'],['status','Durum'],['deliveredAt','Teslim Tarihi']];
-  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [cols.map(c => cell(c[1])).join(';')].concat(db.records.map(r =>
-    cols.map(([k]) => cell(k === 'status' ? statusOf(r.status).label : r[k])).join(';')));
-  download(`servis-kayitlari-${today()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
-}
-$('#importFile').onchange = e => {
-  const file = e.target.files[0]; if (!file) return;
-  file.text().then(t => {
-    const d = JSON.parse(t);
-    if (!Array.isArray(d.records)) throw new Error();
-    if (!confirm(`Yedekte ${d.records.length} kayıt var. Mevcut ${db.records.length} kaydın yerine yüklensin mi?`)) return;
-    db = { records: d.records, counter: d.counter || d.records.length, settings: { ...DEFAULT_SETTINGS, ...d.settings } };
-    save(); applyTitle(); fillSettings(); toast('Yedek geri yüklendi');
-  }).catch(() => alert('Geçersiz yedek dosyası.')).finally(() => e.target.value = '');
-};
-
-applyTitle();
-renderList();
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
